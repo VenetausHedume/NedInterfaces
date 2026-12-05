@@ -172,32 +172,52 @@
     bigger.onmousedown  = (e) => { e.stopPropagation(); e.preventDefault(); scale = Math.min(2, scale + 0.1); applyScale(); };
     smaller.onmousedown = (e) => { e.stopPropagation(); e.preventDefault(); scale = Math.max(0.6, scale - 0.1); applyScale(); };
 
-    let on = false, sx = 0, sy = 0, ox = 0, oy = 0, moved = false;
+    // drag the whole keyboard by the round button or by its blue title bar (mouse, touch or pen);
+    // a tap on the round button (no drag) opens / closes it
+    let on = false, sx = 0, sy = 0, ox = 0, oy = 0, moved = false, fromFab = false;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const place = (x, y) => {
+      const r = dock.getBoundingClientRect();
+      dock.style.right = 'auto';
+      dock.style.left = clamp(x, 0, Math.max(0, window.innerWidth - r.width)) + 'px';
+      dock.style.top = clamp(y, 0, Math.max(0, window.innerHeight - 54)) + 'px';
+    };
+    const toggle = () => {
+      if (panel.style.display === 'none') {
+        panel.style.display = 'block';
+        const active = document.activeElement;
+        const inField = active && (active.tagName === 'MATH-FIELD' || active.tagName === 'INPUT' || active.tagName === 'TEXTAREA') && !dock.contains(active);
+        if (!inField && !currentField()) { const f = firstEditable(); if (f) { f.focus(); target = f; } }
+        requestAnimationFrame(() => { const r = dock.getBoundingClientRect(); place(r.left, r.top); });   // keep the opened panel on screen
+      } else panel.style.display = 'none';
+    };
+    const start = (e, isFab) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      const r = dock.getBoundingClientRect();
+      ox = r.left; oy = r.top; sx = e.clientX; sy = e.clientY; moved = false; on = true; fromFab = isFab;
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+      e.preventDefault();                       // keep focus in the answer box
+    };
     const move = (e) => {
       if (!on) return;
       if (Math.abs(e.clientX - sx) > 3 || Math.abs(e.clientY - sy) > 3) moved = true;
-      dock.style.left = (ox + e.clientX - sx) + 'px';
-      dock.style.top  = (oy + e.clientY - sy) + 'px';
+      if (moved) place(ox + e.clientX - sx, oy + e.clientY - sy);
     };
-    const up = () => {
+    const end = () => {
       if (!on) return;
-      on = false; document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up);
-      if (!moved) {
-        if (panel.style.display === 'none') {
-          panel.style.display = 'block';
-          const active = document.activeElement;
-          const inField = active && (active.tagName === 'MATH-FIELD' || active.tagName === 'INPUT' || active.tagName === 'TEXTAREA') && !dock.contains(active);
-          if (!inField && !currentField()) { const f = firstEditable(); if (f) { f.focus(); target = f; } }
-        } else panel.style.display = 'none';
-      }
+      on = false;
+      if (!moved && fromFab) toggle();
     };
-    fab.addEventListener('mousedown', (e) => {
-      const r = dock.getBoundingClientRect();
-      ox = r.left; oy = r.top; sx = e.clientX; sy = e.clientY; moved = false; on = true;
-      dock.style.right = 'auto'; dock.style.left = ox + 'px'; dock.style.top = oy + 'px';
-      document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
-      e.preventDefault();
+    [fab, header].forEach((h) => {
+      h.style.touchAction = 'none';
+      h.addEventListener('pointerdown', (e) => { if (h === header && e.target.closest('button')) return; start(e, h === fab); });
+      h.addEventListener('pointermove', move);
+      h.addEventListener('pointerup', end);
+      h.addEventListener('pointercancel', end);
     });
+    header.style.cursor = 'move';
+    title.textContent = 'Math (drag to move)';
+    window.addEventListener('resize', () => { if (dock.style.left) { const r = dock.getBoundingClientRect(); place(r.left, r.top); } });
 
     window.__nedKbWidget = { dock, fab, panel };
   }
