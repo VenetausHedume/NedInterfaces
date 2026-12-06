@@ -30,6 +30,7 @@
     if (!/[\\{}^_]/.test(s)) return s;
     s = s.replace(/\\(?:text|mathrm|mathit|mathbf|operatorname|textbf|textit|mathsf)\s*\{([^{}]*)\}/g, '$1');
     s = s.replace(/\\[,;:!]/g, ' ').replace(/\\(?:quad|qquad)(?![a-zA-Z])/g, ' ').replace(/\\(?:left|right|displaystyle)(?![a-zA-Z])/g, '');
+    s = s.replace(/\\displaylines(?![a-zA-Z])/g, '').replace(/\\\\/g, ' ; ');           // lines typed with Enter
     s = s.replace(/\\ /g, ' ').replace(/\\placeholder\s*(\{[^{}]*\})?/g, '');
     s = s.replace(/\\(d|t)?frac\s*(\d)\s*(\d)/g, '\\frac{$2}{$3}');
     s = s.replace(/(\d)\s*(?=\\(?:d|t)?frac\s*\{\d+\}\s*\{\d+\})/g, '$1 ');                         // mixed number 1\frac{1}{3} -> 1 1/3                 // \frac12

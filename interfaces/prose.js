@@ -15,6 +15,7 @@
         'display:block;width:100%;font-size:1.25rem;padding:8px 10px;min-height:2.6rem;' +
         'border:1px solid var(--line);border-radius:6px;background:#fffdf7;';
       mf.mathVirtualKeyboardPolicy = 'manual';
+      mf.setAttribute('data-lines', '');
       try { mf.menuItems = []; } catch (e) {}
       try { mf.style.setProperty('--keyboard-toggle-display','none'); } catch (e) {}
       try { mf.inlineShortcuts = {}; } catch (e) {}

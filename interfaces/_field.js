@@ -7,11 +7,24 @@
      into maths symbols, and the space bar types a space. MathLive only keeps these settings once the field is on
      the page, so they are applied now, when it mounts, and on the next frame. */
   Ned.plainTyping = function (mf) {
-    const apply = () => { try { mf.inlineShortcuts = {}; } catch (e) {} try { mf.mathModeSpace = '\\;'; } catch (e) {} try { mf.menuItems = []; } catch (e) {} try { mf.smartFence = false; } catch (e) {} };
+    const apply = () => { try { mf.inlineShortcuts = {}; } catch (e) {} try { mf.mathModeSpace = '\\;'; } catch (e) {} try { mf.menuItems = []; } catch (e) {} try { mf.smartFence = false; } catch (e) {} try { mf.letterShapeStyle = 'upright'; } catch (e) {} };   // letters upright, not maths italic
     apply(); mf.addEventListener('mount', apply);
     if (window.requestAnimationFrame) requestAnimationFrame(apply);
     setTimeout(apply, 0);
   };
+  /* Enter starts a new line in an answer box, as in a word processor (a MathLive box marked data-lines).
+     MathLive itself ignores Enter, so it is caught here first and turned into a new row. */
+  if (!Ned._linesKey) {
+    Ned._linesKey = true;
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' || e.isComposing || e.ctrlKey || e.metaKey) return;
+      const mf = e.target && e.target.closest && e.target.closest('math-field[data-lines]');
+      if (!mf || mf.readOnly || mf.hasAttribute('read-only')) return;
+      e.preventDefault(); e.stopPropagation();
+      try { mf.executeCommand('addRowAfter'); } catch (x) {}
+      try { mf.dispatchEvent(new Event('input', { bubbles: true })); } catch (x) {}
+    }, true);
+  }
   Ned.field = function (o) {
     o = o || {};
     let el;
@@ -20,6 +33,7 @@
       el.style.cssText = 'display:block;width:' + (o.width || '100%') + ';max-width:100%;font-size:' + (o.fontSize || '1.15rem') + ';padding:7px 9px;' +
         'min-height:' + (o.multiline ? '4.2rem' : '2.4rem') + ';border:1px solid var(--line);border-radius:6px;background:#fffdf7;';
       el.mathVirtualKeyboardPolicy = 'manual';
+      if (o.multiline) el.setAttribute('data-lines', '');
       Ned.plainTyping(el);
     } else {
       el = document.createElement(o.multiline ? 'textarea' : 'input');
