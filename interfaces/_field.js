@@ -12,6 +12,21 @@
     if (window.requestAnimationFrame) requestAnimationFrame(apply);
     setTimeout(apply, 0);
   };
+  /* a textarea that grows with what is typed (no inner scroll bar), as in a word processor */
+  Ned.autoGrow = function (ta) {
+    const fit = () => { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px'; };
+    ta.style.overflow = 'hidden'; ta.style.resize = 'none';
+    ta.addEventListener('input', fit); setTimeout(fit, 0);
+    if (window.ResizeObserver) { let w = 0; new ResizeObserver(() => { if (ta.clientWidth !== w) { w = ta.clientWidth; fit(); } }).observe(ta); }
+    return fit;
+  };
+  /* an answer saved by an older maths box, shown as plain text */
+  Ned.plainText = function (s) {
+    s = String(s == null ? '' : s);
+    if (!/\\/.test(s)) return s;
+    return s.replace(/\\text\{([^{}]*)\}/g, '$1').replace(/\\displaylines/g, '').replace(/\\\\/g, '\n').replace(/\\placeholder\{\}/g, '')
+      .replace(/\\[,;: ]/g, ' ').replace(/[{}]/g, '').trim();
+  };
   /* Enter starts a new line in an answer box, as in a word processor (a MathLive box marked data-lines).
      MathLive itself ignores Enter, so it is caught here first and turned into a new row. */
   if (!Ned._linesKey) {
@@ -28,7 +43,7 @@
   Ned.field = function (o) {
     o = o || {};
     let el;
-    if (hasMath() && !o.plain) {
+    if (hasMath() && !o.plain && !o.multiline) {          // a box of several lines is a plain text box (Word-like)
       el = document.createElement('math-field');
       el.style.cssText = 'display:block;width:' + (o.width || '100%') + ';max-width:100%;font-size:' + (o.fontSize || '1.15rem') + ';padding:7px 9px;' +
         'min-height:' + (o.multiline ? '4.2rem' : '2.4rem') + ';border:1px solid var(--line);border-radius:6px;background:#fffdf7;';
@@ -37,13 +52,13 @@
       Ned.plainTyping(el);
     } else {
       el = document.createElement(o.multiline ? 'textarea' : 'input');
-      if (!o.multiline) el.type = 'text'; else el.rows = 3;
+      if (!o.multiline) el.type = 'text'; else { el.rows = 3; Ned.autoGrow(el); }
       el.className = 'ned-input';
       el.style.cssText = 'display:block;width:' + (o.width || '100%') + ';max-width:100%;' + (o.multiline ? 'resize:vertical;' : '');
       if (o.placeholder) el.placeholder = o.placeholder;
     }
     if (o.label) el.setAttribute('aria-label', o.label);
-    if (o.value) el.value = o.value;
+    if (o.value) el.value = el.tagName === 'MATH-FIELD' ? o.value : Ned.plainText(o.value);
     if (o.onInput) el.addEventListener('input', () => o.onInput(el.value));
     return { el, get: () => (el.value || '').trim(), set: (v) => { el.value = v || ''; }, focus: () => el.focus() };
   };

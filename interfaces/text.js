@@ -1,6 +1,5 @@
-/* Text box — now a MathLive math field so the math keyboard renders properly.
-   Type normally with your system keyboard (spaces work); use the floating math
-   widget for x², H₂, √, fractions, ∫, etc. Saves { latex } or null.
+/* Text box — a plain box that grows as you type, like a word processor (Enter = new line).
+   Use the floating math widget for x², H₂, √, →, etc. (typed as text). Saves { latex: text } or null.
    config.multiline : taller field   config.size : "short" | "medium" | "long"
    Marked by NedMark 'text': keyword match against the mark scheme's points (with their alternatives). */
 
@@ -40,46 +39,21 @@
     function (container, { question, value, onChange }) {
       const cfg = (question && question.config) || {};
 
-      // fall back to a plain box if MathLive somehow isn't loaded
-      const hasMath = window.customElements && customElements.get('math-field');
-      if (!hasMath) {
-        const input = cfg.multiline
-          ? Ned.el('textarea', { rows: 4, class: 'ned-input', style: 'width:100%;' })
-          : Ned.el('input', { type: 'text', class: 'ned-input', style: 'width:20rem;' });
-        if (value && (value.latex || value.text)) input.value = value.latex || value.text;
-        const emitT = () => { const t = input.value; onChange(t.trim() === '' ? null : { latex: t }); };
-        input.addEventListener('input', emitT);
-        container.appendChild(input);
-        return { update: (v) => { input.value = (v && (v.latex || v.text)) || ''; },
-                 clear: () => { input.value = ''; emitT(); }, destroy: () => { container.innerHTML = ''; } };
-      }
-
+      // a normal text box, like a word processor: Enter starts a new line, the box grows as you type.
+      // Maths symbols come from the floating ∑ widget, which types them as text (x², H₂O, √, →).
       const width = { short: '16rem', medium: '28rem', long: '100%' }[cfg.size] || '28rem';
-      const mf = document.createElement('math-field');
-      mf.style.cssText =
-        'display:block;width:' + width + ';max-width:100%;font-size:1.3rem;padding:10px;' +
-        'min-height:' + (cfg.multiline ? '5rem' : '2.6rem') + ';' +
-        'border:1px solid var(--line);border-radius:6px;background:#fffdf7;';
-      mf.mathVirtualKeyboardPolicy = 'manual';           // our widget handles the on-screen keys
-      mf.setAttribute('data-lines', '');                  // Enter starts a new line (see _field.js)
-      try { mf.menuItems = []; } catch (e) {}               // remove the built-in ≡ menu
-      try { mf.style.setProperty('--keyboard-toggle-display','none'); } catch (e) {}
-      if (value && value.latex) mf.value = value.latex;
-
-      const emit = () => { const l = mf.value.trim(); onChange(l === '' ? null : { latex: l }); };
-      mf.addEventListener('input', emit);
-
-      container.appendChild(mf);
-      if (Ned.plainTyping) Ned.plainTyping(mf);
-      try { mf.inlineShortcuts = {}; } catch (e) {}       // typing "sqrt" stays letters
-      try { mf.mathModeSpace = '\\;'; } catch (e) {}       // spacebar works for word answers
-
+      const ta = Ned.el('textarea', { rows: cfg.multiline ? 3 : 1, class: 'ned-input ned-words', spellcheck: 'true',
+        placeholder: 'Type your answer', style: 'display:block;width:' + width + ';max-width:100%;' });
+      ta.value = Ned.plainText ? Ned.plainText(value && (value.latex || value.text)) : ((value && (value.latex || value.text)) || '');
+      const fit = Ned.autoGrow(ta);
+      const emit = () => { const t = ta.value; onChange(t.trim() === '' ? null : { latex: t }); };
+      ta.addEventListener('input', emit);
+      container.appendChild(ta);
       container.appendChild(Ned.el('p', { class: 'ned-note' },
-        ['Type with your keyboard; use the floating \u2211 widget for math symbols.']));
-
+        ['Type with your keyboard (Enter for a new line); use the floating \u2211 widget for symbols.']));
       return {
-        update:  (v) => { mf.value = (v && v.latex) || ''; },
-        clear:   () => { mf.value = ''; emit(); mf.focus(); },
+        update:  (v) => { ta.value = (v && (v.latex || v.text)) || ''; fit(); },
+        clear:   () => { ta.value = ''; fit(); emit(); ta.focus(); },
         destroy: () => { container.innerHTML = ''; },
       };
     });
