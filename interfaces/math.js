@@ -52,7 +52,7 @@
     const dock = document.createElement('div');
     dock.id = 'ned-kb-dock';
     dock.style.cssText =
-      'position:fixed;top:90px;right:24px;display:flex;flex-direction:column;align-items:flex-end;' +
+      'position:fixed;bottom:24px;right:24px;display:flex;flex-direction:column-reverse;align-items:flex-end;' +   // bottom right, clear of page headers; opens upwards
       'gap:8px;z-index:10000;';
 
     const fab = document.createElement('button'); fab.type = 'button'; fab.textContent = '\u2211'; fab.title = 'Math keyboard';

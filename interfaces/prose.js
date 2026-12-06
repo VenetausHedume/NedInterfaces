@@ -117,7 +117,8 @@
           const f = Ned.field({ multiline: true, plain: true, label: title || 'Your answer', placeholder: hint || 'Write your answer here, in full sentences, as you would in the exam.',
             value: texts[fid][k], onInput: (val) => { texts[fid][k] = val; emitF(); } });
           f.el.rows = rows; f.el.style.minHeight = (rows * 1.4) + 'rem'; f.el.style.width = '100%';
-          return f.el;
+          if (rows < 4 || !Ned.listBar) return f.el;
+          return Ned.el('div', { class: 'ned-notes' }, [Ned.listBar(f.el), f.el]);   // the main answer: list buttons above it
         };
         const render = () => {
           chipsRow.innerHTML = '';

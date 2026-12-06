@@ -46,8 +46,10 @@
         placeholder: 'Type your answer', style: 'display:block;width:' + width + ';max-width:100%;' });
       ta.value = Ned.plainText ? Ned.plainText(value && (value.latex || value.text)) : ((value && (value.latex || value.text)) || '');
       const fit = Ned.autoGrow(ta);
+      Ned.smartLists(ta);
       const emit = () => { const t = ta.value; onChange(t.trim() === '' ? null : { latex: t }); };
       ta.addEventListener('input', emit);
+      if (cfg.multiline) container.appendChild(Ned.listBar(ta));
       container.appendChild(ta);
       container.appendChild(Ned.el('p', { class: 'ned-note' },
         ['Type with your keyboard (Enter for a new line); use the floating \u2211 widget for symbols.']));

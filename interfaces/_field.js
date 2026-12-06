@@ -20,6 +20,53 @@
     if (window.ResizeObserver) { let w = 0; new ResizeObserver(() => { if (ta.clientWidth !== w) { w = ta.clientWidth; fit(); } }).observe(ta); }
     return fit;
   };
+  /* Lists as in Apple Notes / Word, in any plain answer box:
+       "- " or "* " at the start of a line becomes a bullet "• ";  "1. " starts a numbered list;
+       Enter continues the list (next bullet or number); Enter on an empty item ends the list;
+       Ned.listBar(ta) adds two small buttons, Bullets and Numbers, for the selected lines. */
+  const ITEM = /^(\s*)(•|\d+[.)])[ \t]/;
+  function put(ta, a, b, text) {
+    ta.focus(); ta.setSelectionRange(a, b);
+    let ok = false; try { ok = text ? document.execCommand('insertText', false, text) : document.execCommand('delete', false); } catch (e) {}
+    if (!ok) { ta.setRangeText(text, a, b, 'end'); ta.dispatchEvent(new Event('input', { bubbles: true })); }
+    ta.setSelectionRange(a + text.length, a + text.length);
+  }
+  function lineAt(v, pos) { const s = v.lastIndexOf('\n', pos - 1) + 1; let e = v.indexOf('\n', pos); if (e < 0) e = v.length; return [s, e]; }
+  Ned.smartLists = function (ta) {
+    if (ta._lists) return; ta._lists = true;
+    ta.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.shiftKey || e.isComposing || ta.selectionStart !== ta.selectionEnd) return;
+      const v = ta.value, pos = ta.selectionStart, [ls, le] = lineAt(v, pos), line = v.slice(ls, le), m = line.match(ITEM);
+      if (!m) return;
+      e.preventDefault();
+      if (!line.slice(m[0].length).trim()) { put(ta, ls, le, ''); return; }                 // empty item: end the list
+      const next = m[2] === '•' ? '•' : (parseInt(m[2], 10) + 1) + m[2].replace(/\d+/, '');
+      put(ta, pos, pos, '\n' + m[1] + next + ' ');
+    });
+    ta.addEventListener('input', (e) => {
+      if (e.inputType && e.inputType !== 'insertText') return;
+      const v = ta.value, pos = ta.selectionStart, [ls] = lineAt(v, pos), head = v.slice(ls, pos);
+      if (/^\s*[-*] $/.test(head)) put(ta, pos - 2, pos, '• ');
+    });
+  };
+  Ned.listBar = function (ta) {
+    const bar = Ned.el('div', { class: 'ned-listbar', role: 'toolbar', 'aria-label': 'Lists' });
+    const mk = (label, title, kind) => {
+      const b = Ned.el('button', { type: 'button', class: 'ned-lb', title }, [label]);
+      b.addEventListener('mousedown', (e) => e.preventDefault());
+      b.addEventListener('click', () => {
+        const v = ta.value, a = lineAt(v, ta.selectionStart)[0], z = lineAt(v, ta.selectionEnd)[1];
+        const lines = v.slice(a, z).split('\n'), all = lines.every(l => !l.trim() || (kind === '•' ? /^\s*•\s/.test(l) : /^\s*\d+[.)]\s/.test(l)));
+        let n = 0;
+        const out = lines.map(l => { const bare = l.replace(ITEM, '$1'); if (all) return bare; if (!l.trim() && lines.length > 1) return l; n++; return bare.replace(/^(\s*)/, '$1' + (kind === '•' ? '• ' : n + '. ')); }).join('\n');
+        put(ta, a, z, out);
+      });
+      return b;
+    };
+    bar.appendChild(mk('• Bullets', 'Bulleted list (or type "- ")', '•'));
+    bar.appendChild(mk('1. Numbers', 'Numbered list (or type "1. ")', '1'));
+    return bar;
+  };
   /* an answer saved by an older maths box, shown as plain text */
   Ned.plainText = function (s) {
     s = String(s == null ? '' : s);
@@ -52,7 +99,7 @@
       Ned.plainTyping(el);
     } else {
       el = document.createElement(o.multiline ? 'textarea' : 'input');
-      if (!o.multiline) el.type = 'text'; else { el.rows = 3; Ned.autoGrow(el); }
+      if (!o.multiline) el.type = 'text'; else { el.rows = 3; Ned.autoGrow(el); Ned.smartLists(el); }
       el.className = 'ned-input';
       el.style.cssText = 'display:block;width:' + (o.width || '100%') + ';max-width:100%;' + (o.multiline ? 'resize:vertical;' : '');
       if (o.placeholder) el.placeholder = o.placeholder;
