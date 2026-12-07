@@ -297,7 +297,36 @@
 
   /* ───────────── text / written points ─────────────
      answer: { points:[{alts,require?,reject?}], need }      value: { latex } | { text } | string */
+  /* ───────────── typed choices: "Tick one box", "Circle two …", "Put … in order" ─────────────
+     answer.choice  : { correct:[options], n }   one mark each (or shared out when marks < n); extra options cancel right ones
+     answer.sequence: { order:[items] }          full marks in order; one adjacent pair swapped, or all reversed, loses one */
+  const optNorm = x => String(x).toLowerCase().replace(/[^a-z0-9%+\-./]+/g, ' ').trim();
+  function optSplit(text) { return String(text).split(/\n+|[;,]|\band\b|\bthen\b|<|>/i).map(optNorm).filter(Boolean); }
+  function optIs(r, c) { return r === c || (c.length >= 4 && r.length <= c.length + 8 && (' ' + r + ' ').indexOf(' ' + c + ' ') > -1) || lev(r, c) <= (c.length > 7 ? 2 : c.length > 4 ? 1 : 0); }
+  function lev(a, b) { if (Math.abs(a.length - b.length) > 2) return 9; const d = []; for (let i = 0; i <= a.length; i++) { d[i] = [i]; for (let j = 1; j <= b.length; j++) d[i][j] = i ? Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)) : j; } return d[a.length][b.length]; }
+  function markChoice(answer, value, max) {
+    const text = valueText(value), rs = optSplit(text), C = answer.choice.correct.map(optNorm), n = answer.choice.n || C.length;
+    if (!rs.length) return { score: 0, max, status: 'unanswered', detail: {} };
+    const hit = new Set(); let wrong = 0;
+    rs.forEach(r => { const k = C.findIndex((c, i) => !hit.has(i) && optIs(r, c)); if (k >= 0) hit.add(k); else wrong++; });
+    let right = hit.size; if (rs.length > n) right = Math.max(0, right - (rs.length - n));     // more chosen than asked: extras cancel
+    const score = Math.min(max, Math.floor(right * max / n + 1e-9));
+    return { score, max, status: score >= max ? 'marked' : 'unsure', detail: { awarded: [...hit], missed: C.map((c, i) => i).filter(i => !hit.has(i)) } };
+  }
+  function markSequence(answer, value, max) {
+    const O = answer.sequence.order.map(optNorm), rs = optSplit(valueText(value));
+    if (!rs.length) return { score: 0, max, status: 'unanswered', detail: {} };
+    const idx = rs.map(r => O.findIndex(c => optIs(r, c)));
+    const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+    const want = O.map((c, i) => i);
+    let score = 0;
+    if (same(idx, want)) score = max;
+    else if (max >= 2 && idx.length === O.length && (same(idx, want.slice().reverse()) || want.some((x, i) => i < want.length - 1 && same(idx, want.slice(0, i).concat([i + 1, i], want.slice(i + 2)))))) score = max - 1;
+    return { score, max, status: score >= max ? 'marked' : 'unsure', detail: { awarded: score ? [0] : [], missed: score ? [] : [0] } };
+  }
   function markPoints(answer, value, max, opts, question) {
+    if (answer.choice) return markChoice(answer, value, max);
+    if (answer.sequence) return markSequence(answer, value, max);
     if (answer.equation) return markEquation(answer, value, max);
     if (answer.logic) return markLogicText(answer, value, max);
     const text = valueText(value);
